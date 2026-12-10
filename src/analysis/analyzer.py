@@ -94,16 +94,23 @@ def max_plausible_discount(release_year: int, now_year: int | None = None) -> in
 # Samsung A-series: brand named in the title, or glued to the model ("SamsungA32")
 SAMSUNG_WORDS = "samsung|самсунг|galaxy|галакси"
 # "A<digits>" next to any other brand is not a Samsung Galaxy A. Aliases come from BRAND_PATTERNS
-# (+ brands it does not list); the Samsung ones are excluded.
+# (+ brands it does not list). Left out: the Samsung ones; "google" (the word "гугл аккаунт"
+# is common in Samsung listings, Pixel is its own brand key); iPhone's bare-number patterns
+# ("12+256" is storage, not a phone).
 _OTHER_BRAND_PATTERNS = [
     pattern
     for brand, info in BRAND_PATTERNS.items()
-    if brand not in ("samsung", "galaxy")
+    if brand not in ("samsung", "galaxy", "google")
     for pattern in cast("list[str]", info["patterns"])
+    if not (brand == "iphone" and re.search(r"\d", pattern))
+    and pattern not in ("moto", "мото")  # prefix of "мотор"; whole-word forms are in the extras
 ]
-NON_SAMSUNG_A_BRANDS = "|".join(
-    [*_OTHER_BRAND_PATTERNS, "inoi", "blackview", "doogee", "itel", r"\bми\b", r"\bmi\b"]
-)
+_EXTRA_BRAND_ALIASES = [
+    "inoi", "blackview", "doogee", "itel", r"\bми\b", r"\bmi\b", "oppa", "opppo", r"opp\b",
+    r"moto\b", r"мото\b", "redme", "редьми", "сименс", "siemens", "ericsson",
+]  # fmt: skip
+# Leading \b: "лг" must not veto "полгода"; glued "OppoA52" still starts at a word boundary
+NON_SAMSUNG_A_BRANDS = r"\b(?:" + "|".join([*_OTHER_BRAND_PATTERNS, *_EXTRA_BRAND_ALIASES]) + ")"
 
 
 class AndroidAnalyzer:
@@ -990,7 +997,7 @@ class AndroidAnalyzer:
         top_count = min(len(androids), config.TOP_RECOMMENDATIONS_COUNT)
         androids = self._fetch_top_phone_details(androids, top_count)
 
-        # Removed listings (404/410/403) must reach neither the ranking nor the alert
+        # Removed listings (404/410) must reach neither the ranking nor the alert
         androids = self._drop_removed(androids)
 
         # ponytail: one refill pass for ranks that entered the top after the drop (no loop; a

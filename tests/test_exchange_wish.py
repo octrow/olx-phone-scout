@@ -53,6 +53,13 @@ def test_samsung_a_series_keeps_model_when_brand_is_glued_or_title_has_other_wor
         "Samsung Galaxy A54 (не Xiaomi)": "samsung a54",
         "samsung\na52": "samsung a52",
         "Samsung A51, Redmi 9": "samsung a51",
+        "А52 пользовался полгода": "samsung a52",
+        "А52 попользовался немного": "samsung a52",
+        "А52 спокойно торг": "samsung a52",
+        "А52 донор на запчасти": "samsung a52",
+        "А52 6/128 мотор вибро работает": "samsung a52",
+        "А52 гугл аккаунт отвязан": "samsung a52",
+        "А52 12+256": "samsung a52",
     }
     for title, model in cases.items():
         assert analyzer.extract_model_from_title(title) == model, title
@@ -70,5 +77,13 @@ def test_other_brand_a_series_is_not_samsung():
         "Blackview A55",
         "Doogee A50",
         "oppo\na52",
+        "OppoA52",
+        "OPPA A17K",
+        "Opppo A12",
+        "Opp A5s",
+        "Смартфон Redme A5",
+        "Продам сотку Редьми А 3 х",
+        "Телефон ретро сименс А55",
+        "Ericsson A1018s",
     ):
         assert analyzer.extract_model_from_title(title) is None, title
