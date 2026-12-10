@@ -427,12 +427,18 @@ class AsyncOLXScraper:
             logger.info(f"📂 Loading existing session data: {len(existing_listings)} listings")
 
             # Get existing links
-            existing_links = {item["link"] for item in existing_listings if "link" in item}
+            by_link = {item["link"]: item for item in existing_listings if "link" in item}
+            existing_links = set(by_link)
 
-            # Add new listings that don't exist
+            # Add new listings; refresh price/title of known ones
             new_count = 0
             for listing in self.listings:
-                if listing["link"] not in existing_links:
+                known = by_link.get(listing["link"])
+                if known is not None:
+                    for key in ("price", "title"):
+                        if listing.get(key):
+                            known[key] = listing[key]
+                elif listing["link"] not in existing_links:
                     existing_listings.append(listing)
                     existing_links.add(listing["link"])
                     new_count += 1
