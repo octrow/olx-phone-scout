@@ -47,7 +47,7 @@ Three independent model parsers (`analysis/analyzer` for market + camera, `enric
 Examples:
 - "Samsung S23 Ultra 256GB" → brand samsung/android; market key "samsung s23 ultra"; Kimovil ("Samsung", "Galaxy S23 Ultra").
 - "Oppo Reno7 (обмен на iphone 13 pro)" → exchange wish stripped first; stays Oppo/android (all three parsers call `strip_exchange_wish`).
-- "tecno spark 10 pro camera 50mp" → model "samsung a50"; "Oppo A52" → Samsung A52 price (finding #5).
+- "Oppo A52" / "Realme A5" / "Редми А3" → no model (the Samsung A pattern needs `\b` and skips titles naming another brand from `BRAND_PATTERNS`); "Samsung A52", "SamsungA32", bare "A52" → "samsung a52" (finding #5).
 - "Xiaomi Redmi Note 12 Pro" → market "redmi note 12 pro"; Kimovil ("Redmi", "Note 12 Pro").
 
 Module: `detection/patterns`, `detection/model_patterns`, `analysis/analyzer`, `enrichment/spec_enrichment`
@@ -149,9 +149,9 @@ In: sorted phones, `top_count = min(len, TOP_RECOMMENDATIONS_COUNT)`. Out: same 
 Branches:
 - phone with `details_fetched` and a non-empty description → skipped (cached), so a listing removed after its first fetch is never re-checked (#4);
 - others in the top → fetched all at once with plain `httpx` over the Chrome transport, no pacing, no retry;
-- 404 / 410 / 403 → `is_unavailable` set, details empty; nothing reads that flag later (#4);
+- 404 / 410 → `is_unavailable` set, details empty; `analyze_all_androids` drops those listings from ranking and alert. 403 (CloudFront block) is a plain failed fetch: `fetch_error` set, listing stays (#4);
 - other error → `fetch_error` set, details empty.
-Then the top `top_count` phones are re-scored (step 5 rules, now with the description) and the whole list re-sorted; a phone that drops out of the top can be replaced by one without fetched details.
+Then the top `top_count` phones are re-scored (step 5 rules, now with the description) and the whole list re-sorted; after the drop of removed listings, phones that moved into the top without a fetch attempt get one more fetch pass (one pass, no loop) and removed ones are dropped again.
 Module: `fetchers/listing_fetcher`, `fetchers/listing_parser`, `core/browser_transport`
 
 ### 7. AI analysis
@@ -202,8 +202,8 @@ Module: `infrastructure/logging`
 ## Known gaps
 
 - Merge keeps old prices and sold listings forever (#3).
-- Removed or forbidden listings stay in the ranking and alerts (#4).
-- `[aа]\s*(\d+)` runs before every non-Samsung pattern: "Oppo A52" gets the Samsung A52 price, "camera 50mp" becomes "samsung a50" (#5).
+- A listing removed after its details were cached stays in the ranking and alerts; removal is only found when a fetch happens (#4).
+- A bare "A52" with no brand word is still read as Samsung; "Samsung A51, Redmi 9" style bundles stay ambiguous (#5).
 - `--days-back`, `MIN_VALUE_SCORE`, `REQUIRE_MARKET_DATA`, `MIN_BRAND_CONFIDENCE`, `LOG_*` config do nothing (#7).
 - AI verdict cache keyed on title + price: equal listings share a verdict, new descriptions are not re-read (#9).
 - Condition, chip, display, warranty read the exchange-wish part of the title (#14).
