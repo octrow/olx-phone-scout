@@ -30,3 +30,13 @@ def test_iphone_x_family_and_samsung_s_are_not_confused():
     assert analyzer.extract_model_from_title("iPhone XS Max 256") == "iphone xs max"
     assert analyzer.extract_model_from_title("iPhone XS 64") == "iphone xs"  # not "samsung s64"
     assert analyzer.extract_model_from_title("iPhone X 64gb") == "iphone x"
+
+
+def test_samsung_a_series_needs_word_boundary_and_no_other_brand():
+    analyzer = AndroidAnalyzer.__new__(AndroidAnalyzer)
+    for title in ("Oppo A52 128gb", "Realme A5 64", "Оппо А52", "Tecno Spark a52"):
+        assert analyzer.extract_model_from_title(title) is None, title
+    assert analyzer.extract_model_from_title("Samsung Galaxy A52") == "samsung a52"
+    assert analyzer.extract_model_from_title("Самсунг А52") == "samsung a52"
+    assert analyzer.extract_model_from_title("A52 128gb") == "samsung a52"
+    assert analyzer.extract_model_from_title("Galaxy A 52") == "samsung a52"

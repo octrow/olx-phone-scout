@@ -91,6 +91,13 @@ def max_plausible_discount(release_year: int, now_year: int | None = None) -> in
 # For now, we'll use fallback methods
 
 
+# Brands whose "A<digits>" models must not be read as Samsung Galaxy A
+NON_SAMSUNG_A_BRANDS = (
+    "oppo|оппо|realme|реалми|vivo|вибо|honor|хонор|nokia|нокиа|tecno|infinix|itel|huawei|хуавей"
+    "|xiaomi|redmi|poco|motorola|zte|nothing|lenovo|asus|oneplus|iphone|айфон"
+)
+
+
 class AndroidAnalyzer:
     """Analyzer for Android phone listings with AI-powered insights"""
 
@@ -222,7 +229,11 @@ class AndroidAnalyzer:
             (r"\b[sс]\s*(\d+)", lambda m: f"samsung s{m.group(1)}"),
             (r"galaxy\s*s\s*(\d+)", lambda m: f"samsung s{m.group(1)}"),
             # Samsung A series (Cyrillic support)
-            (r"[aа]\s*(\d+)", lambda m: f"samsung a{m.group(1)}"),
+            # \b + brand guard: "Oppo A52" / "Realme A5" / "...a52" are not Samsung
+            (
+                rf"^(?!.*(?:{NON_SAMSUNG_A_BRANDS})).*?\b[aа]\s*(\d+)",
+                lambda m: f"samsung a{m.group(1)}",
+            ),
             # Xiaomi (Cyrillic + typos: сяоми, ксяоми, xioami, xiomi)
             (
                 r"(?:xiaomi|сяоми|ксяоми|шаоми|xioami|xiomi)\s*(\d+)s?\s*(?:ultra|ультра)",
