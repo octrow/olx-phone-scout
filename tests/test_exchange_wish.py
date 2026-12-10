@@ -40,3 +40,35 @@ def test_samsung_a_series_needs_word_boundary_and_no_other_brand():
     assert analyzer.extract_model_from_title("Самсунг А52") == "samsung a52"
     assert analyzer.extract_model_from_title("A52 128gb") == "samsung a52"
     assert analyzer.extract_model_from_title("Galaxy A 52") == "samsung a52"
+
+
+def test_samsung_a_series_keeps_model_when_brand_is_glued_or_title_has_other_words():
+    analyzer = AndroidAnalyzer.__new__(AndroidAnalyzer)
+    cases = {
+        "SamsungA32 128 gb": "samsung a32",
+        "Продам телефон СамсунгА52": "samsung a52",
+        "Самсунг галаксиА50": "samsung a50",
+        "Самсунг а52 128г Хуавей часы 46д": "samsung a52",
+        "Samsung A52 сатылады ауыстыру айфонға": "samsung a52",
+        "Samsung Galaxy A54 (не Xiaomi)": "samsung a54",
+        "samsung\na52": "samsung a52",
+        "Samsung A51, Redmi 9": "samsung a51",
+    }
+    for title, model in cases.items():
+        assert analyzer.extract_model_from_title(title) == model, title
+
+
+def test_other_brand_a_series_is_not_samsung():
+    analyzer = AndroidAnalyzer.__new__(AndroidAnalyzer)
+    for title in (
+        "Редми А3 продается срочно",
+        "Орро А78 256ГБ",
+        "Оппа А18",
+        "ZTЕ blade A36",
+        "Продам телефон ксиаоми ми а 8",
+        "Продам inoi A22 Lite",
+        "Blackview A55",
+        "Doogee A50",
+        "oppo\na52",
+    ):
+        assert analyzer.extract_model_from_title(title) is None, title

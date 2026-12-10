@@ -13,7 +13,7 @@ import json
 import re
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from tqdm import tqdm
 from tqdm.contrib.logging import logging_redirect_tqdm
@@ -47,7 +47,7 @@ from src.core import config, constants
 
 # Import constants
 from src.core.constants import MAX_DESCRIPTION_DISPLAY_LENGTH, MAX_FAILED_PHONES_DISPLAY
-from src.detection.patterns import strip_exchange_wish
+from src.detection.patterns import BRAND_PATTERNS, strip_exchange_wish
 from src.enrichment.spec_enrichment import SpecEnricher
 from src.fetchers.listing_fetcher import ListingDetailFetcher
 from src.infrastructure.atomic import write_json_atomic
@@ -91,10 +91,18 @@ def max_plausible_discount(release_year: int, now_year: int | None = None) -> in
 # For now, we'll use fallback methods
 
 
-# Brands whose "A<digits>" models must not be read as Samsung Galaxy A
-NON_SAMSUNG_A_BRANDS = (
-    "oppo|оппо|realme|реалми|vivo|вибо|honor|хонор|nokia|нокиа|tecno|infinix|itel|huawei|хуавей"
-    "|xiaomi|redmi|poco|motorola|zte|nothing|lenovo|asus|oneplus|iphone|айфон"
+# Samsung A-series: brand named in the title, or glued to the model ("SamsungA32")
+SAMSUNG_WORDS = "samsung|самсунг|galaxy|галакси"
+# "A<digits>" next to any other brand is not a Samsung Galaxy A. Aliases come from BRAND_PATTERNS
+# (+ brands it does not list); the Samsung ones are excluded.
+_OTHER_BRAND_PATTERNS = [
+    pattern
+    for brand, info in BRAND_PATTERNS.items()
+    if brand not in ("samsung", "galaxy")
+    for pattern in cast("list[str]", info["patterns"])
+]
+NON_SAMSUNG_A_BRANDS = "|".join(
+    [*_OTHER_BRAND_PATTERNS, "inoi", "blackview", "doogee", "itel", r"\bми\b", r"\bmi\b"]
 )
 
 
@@ -212,7 +220,7 @@ class AndroidAnalyzer:
 
         🆕 ENHANCED: Now supports Cyrillic, spaces, and all major variants
         """
-        title_lower = title.lower()
+        title_lower = re.sub(r"\s+", " ", title.lower())
 
         # Pattern matching for models (order matters - most specific first!)
         patterns = [
@@ -229,10 +237,11 @@ class AndroidAnalyzer:
             (r"\b[sс]\s*(\d+)", lambda m: f"samsung s{m.group(1)}"),
             (r"galaxy\s*s\s*(\d+)", lambda m: f"samsung s{m.group(1)}"),
             # Samsung A series (Cyrillic support)
-            # \b + brand guard: "Oppo A52" / "Realme A5" / "...a52" are not Samsung
+            # Brand guard: skipped when the title names Samsung; "Oppo A52" / "Realme A5" are not
             (
-                rf"^(?!.*(?:{NON_SAMSUNG_A_BRANDS})).*?\b[aа]\s*(\d+)",
-                lambda m: f"samsung a{m.group(1)}",
+                rf"^(?:(?=.*(?:{SAMSUNG_WORDS}))|(?!.*(?:{NON_SAMSUNG_A_BRANDS}))).*?"
+                rf"(?:\b|(?<=samsung)|(?<=самсунг)|(?<=galaxy)|(?<=галакси))[aа]\s*(?P<n>\d+)",
+                lambda m: f"samsung a{m.group('n')}",
             ),
             # Xiaomi (Cyrillic + typos: сяоми, ксяоми, xioami, xiomi)
             (
