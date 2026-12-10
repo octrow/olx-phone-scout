@@ -103,6 +103,7 @@ class ListingDetailFetcher(ListingParser):
             }
             error, error_type = error_map[response.status_code]
             logger.warning(f"❌ {error}: {url}")
+            # 403 is OLX/CloudFront blocking us, not a removed listing: a plain failed fetch
             return {
                 "description": "",
                 "photos": [],
@@ -110,7 +111,7 @@ class ListingDetailFetcher(ListingParser):
                 "fetched": False,
                 "error": error,
                 "error_type": error_type,
-                "is_unavailable": True,
+                "is_unavailable": response.status_code != HTTP_FORBIDDEN,
             }
         return None
 
@@ -300,7 +301,7 @@ class ListingDetailFetcher(ListingParser):
             )
             return "success", 1
 
-        # Handle unavailable pages (404, 410, 403)
+        # Handle removed pages (404, 410); 403 falls through as a failed fetch
         if details.get("is_unavailable"):
             phone["description"] = ""
             phone["photos"] = []

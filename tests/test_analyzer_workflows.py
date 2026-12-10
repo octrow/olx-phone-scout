@@ -627,7 +627,9 @@ class TestAnalyzerPipelineOrder:
         ]
 
         def fake_fetch(phones, top_count):
-            phones[0]["is_unavailable"] = True
+            for phone in phones:
+                if phone["link"] == "gone":
+                    phone["is_unavailable"] = True
             return phones
 
         with (

@@ -613,6 +613,11 @@ class AndroidAnalyzer:
         androids.sort(key=lambda x: x.get("value_score", 0), reverse=True)
         logger.info(f"✅ Analysis complete! Analyzed {len(androids)} phones")
 
+    @staticmethod
+    def _drop_removed(androids: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Listings whose fetch found them removed (404/410); a 403 block is not removal."""
+        return [p for p in androids if not p.get("is_unavailable")]
+
     def _fetch_top_phone_details(
         self, androids: list[dict[str, Any]], top_count: int
     ) -> list[dict[str, Any]]:
@@ -977,7 +982,19 @@ class AndroidAnalyzer:
         androids = self._fetch_top_phone_details(androids, top_count)
 
         # Removed listings (404/410/403) must reach neither the ranking nor the alert
-        androids = [p for p in androids if not p.get("is_unavailable")]
+        androids = self._drop_removed(androids)
+
+        # ponytail: one refill pass for ranks that entered the top after the drop (no loop; a
+        # refill that finds more removed listings leaves the top short). Listings that already
+        # failed once (403, timeout) are not asked again.
+        fresh = [
+            p
+            for p in androids[:top_count]
+            if not (p.get("details_fetched") or p.get("error_type") or p.get("fetch_error"))
+        ]
+        if fresh:
+            self._fetch_top_phone_details(fresh, len(fresh))
+            androids = self._drop_removed(androids)
 
         # Fetched descriptions feed condition, battery and warranty rules: re-score and re-sort
         for phone in androids[:top_count]:
