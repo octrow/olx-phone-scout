@@ -617,3 +617,23 @@ class TestAnalyzerPipelineOrder:
 
         assert [p["link"] for p in result] == ["b", "a"]
         assert "🔧 For parts" in result[1]["value_factors"]
+
+    def test_unavailable_listing_is_dropped_from_results(self):
+        """A listing whose fetch said 404/410/403 is not ranked or alerted (#4)"""
+        analyzer = AndroidAnalyzer(enrich_with_kimovil=False)
+        androids = [
+            {"title": "Samsung S22 8/128", "price": 200000, "link": "gone"},
+            {"title": "Samsung S21 8/128", "price": 200000, "link": "alive"},
+        ]
+
+        def fake_fetch(phones, top_count):
+            phones[0]["is_unavailable"] = True
+            return phones
+
+        with (
+            patch.object(analyzer, "_load_androids_from_session", return_value=androids),
+            patch.object(analyzer, "_fetch_top_phone_details", side_effect=fake_fetch),
+        ):
+            result = analyzer.analyze_all_androids()
+
+        assert [p["link"] for p in result] == ["alive"]

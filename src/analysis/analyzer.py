@@ -976,6 +976,9 @@ class AndroidAnalyzer:
         top_count = min(len(androids), config.TOP_RECOMMENDATIONS_COUNT)
         androids = self._fetch_top_phone_details(androids, top_count)
 
+        # Removed listings (404/410/403) must reach neither the ranking nor the alert
+        androids = [p for p in androids if not p.get("is_unavailable")]
+
         # Fetched descriptions feed condition, battery and warranty rules: re-score and re-sort
         for phone in androids[:top_count]:
             self.calculate_value_score(phone)
