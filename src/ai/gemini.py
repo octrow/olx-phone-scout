@@ -756,7 +756,7 @@ Respond ONLY with valid JSON."""
                 self._save_checkpoint(analyzed_phones, i)
 
         # Add remaining phones
-        analyzed_phones.extend(phones[max_phones:])
+        analyzed_phones.extend(phones[len(analyzed_phones) :])
 
         # Clear checkpoint
         if self.checkpoint_file.exists():
