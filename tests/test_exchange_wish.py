@@ -65,6 +65,14 @@ def test_samsung_a_series_keeps_model_when_brand_is_glued_or_title_has_other_wor
         assert analyzer.extract_model_from_title(title) == model, title
 
 
+def test_samsung_galaxy_note_is_not_redmi_note():
+    analyzer = AndroidAnalyzer.__new__(AndroidAnalyzer)
+    for title in ("Samsung Galaxy Note 10 256gb", "Galaxy Note 20", "Самсунг ноте 9"):
+        assert analyzer.extract_model_from_title(title) is None, title
+    assert analyzer.extract_model_from_title("Note 10 pro 128gb") == "redmi note 10 pro"
+    assert analyzer.extract_model_from_title("Note 12 128gb") == "redmi note 12"
+
+
 def test_other_brand_a_series_is_not_samsung():
     analyzer = AndroidAnalyzer.__new__(AndroidAnalyzer)
     for title in (
