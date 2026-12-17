@@ -23,6 +23,7 @@ Setup:
 import asyncio
 import json
 import os
+import re
 import time
 from datetime import datetime
 from io import BytesIO
@@ -401,7 +402,13 @@ Respond ONLY with valid JSON."""
         logger.error(f"{request_id} | API error (attempt {attempt}/{retry_count}): {error}")
 
         error_str = str(error).lower()
-        if "quota" in error_str or "rate" in error_str:
+        if (
+            "quota" in error_str
+            or re.search(r"rate[\s_-]?limit", error_str)
+            or "429" in error_str
+            or "resource_exhausted" in error_str
+            or "too many requests" in error_str
+        ):
             logger.error(f"{request_id} | QUOTA/RATE LIMIT ERROR")
             print("⚠️  API quota/rate limit exceeded. Saving progress...")
             return {"analyzed": False, "error": "API quota exceeded", "fatal": True}
