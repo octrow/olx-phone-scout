@@ -489,6 +489,21 @@ class TestAnalyzeBatch:
         assert "gemini_analysis" not in phones[2]
         assert len(analyzer.client.models.calls) == 1
 
+    def test_fatal_error_keeps_unprocessed_phones(self):
+        analyzer = make([GOOD_JSON, RuntimeError("quota exceeded")])
+        phones = [{"title": f"P{i}", "price": i, "value_score": 50} for i in range(5)]
+        result = analyzer.analyze_batch(phones)
+        assert len(result) == 5
+        assert [p["title"] for p in result] == ["P0", "P1", "P2", "P3", "P4"]
+        assert result[1]["gemini_analysis"]["fatal"] is True
+        assert "gemini_analysis" not in result[2]
+
+    def test_fatal_error_with_max_phones_keeps_all_once(self):
+        analyzer = make([GOOD_JSON, RuntimeError("quota exceeded")])
+        phones = [{"title": f"P{i}", "price": i, "value_score": 50} for i in range(5)]
+        result = analyzer.analyze_batch(phones, max_phones=3)
+        assert [p["title"] for p in result] == ["P0", "P1", "P2", "P3", "P4"]
+
     def test_resumes_skipping_analyzed(self):
         analyzer = make()
         analyzer.checkpoint_file.write_text(json.dumps({"current_index": 1}))
