@@ -720,6 +720,7 @@ Respond ONLY with valid JSON."""
 
         # Initialize counters
         analyzed_phones = []
+        fatal_error = False
         stats = {"successful": 0, "failed": 0, "bonus": 0, "critical": 0, "major": 0}
         batch_start_time = time.time()
 
@@ -748,6 +749,7 @@ Respond ONLY with valid JSON."""
 
             # Handle fatal errors
             if self._handle_gemini_fatal(analysis, analyzed_phones, i, max_phones):
+                fatal_error = True
                 break
 
             # Process results
@@ -766,7 +768,7 @@ Respond ONLY with valid JSON."""
         analyzed_phones.extend(phones[len(analyzed_phones) :])
 
         # Clear checkpoint
-        if self.checkpoint_file.exists():
+        if not fatal_error and self.checkpoint_file.exists():
             self.checkpoint_file.unlink()
 
         # Log summary

@@ -565,6 +565,14 @@ class TestAnalyzeBatch:
         analyzer.analyze_batch([{"title": "A", "price": 1}])
         assert not analyzer.checkpoint_file.exists()
 
+    def test_fatal_error_keeps_checkpoint(self):
+        analyzer = make([GOOD_JSON, RuntimeError("quota exceeded")])
+        phones = [{"title": f"P{i}", "price": i, "value_score": 50} for i in range(3)]
+        analyzer.analyze_batch(phones)
+        assert analyzer.checkpoint_file.exists()
+        checkpoint = json.loads(analyzer.checkpoint_file.read_text())
+        assert checkpoint["current_index"] == 2
+
     def test_empty_list(self):
         analyzer = make()
         assert analyzer.analyze_batch([]) == []
