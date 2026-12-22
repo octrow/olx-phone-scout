@@ -23,6 +23,7 @@ Setup:
 import asyncio
 import json
 import os
+import re
 import time
 from datetime import datetime
 from io import BytesIO
@@ -395,7 +396,13 @@ Respond ONLY with valid JSON."""
         logger.error(f"{request_id} | API error (attempt {attempt}/{retry_count}): {error}")
 
         error_str = str(error).lower()
-        if "quota" in error_str or "rate limit" in error_str or "429" in error_str:
+        if (
+            "quota" in error_str
+            or re.search(r"rate[\s_-]?limit", error_str)
+            or "429" in error_str
+            or "resource_exhausted" in error_str
+            or "too many requests" in error_str
+        ):
             logger.error(f"{request_id} | QUOTA/RATE LIMIT ERROR")
             print("⚠️  API quota/rate limit exceeded. Saving progress...")
             return {"analyzed": False, "error": "API quota exceeded", "fatal": True}
@@ -689,6 +696,7 @@ Respond ONLY with valid JSON."""
 
         # Initialize counters
         analyzed_phones = []
+        fatal_error = False
         stats = {"successful": 0, "failed": 0, "critical": 0, "major": 0}
         batch_start_time = time.time()
 
@@ -717,6 +725,7 @@ Respond ONLY with valid JSON."""
 
             # Handle fatal errors
             if self._handle_gemini_fatal(analysis, analyzed_phones, i, max_phones):
+                fatal_error = True
                 break
 
             # Process results
@@ -734,7 +743,7 @@ Respond ONLY with valid JSON."""
         analyzed_phones.extend(phones[len(analyzed_phones) :])
 
         # Clear checkpoint
-        if self.checkpoint_file.exists():
+        if not fatal_error and self.checkpoint_file.exists():
             self.checkpoint_file.unlink()
 
         # Log summary

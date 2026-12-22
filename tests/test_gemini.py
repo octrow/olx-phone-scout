@@ -280,6 +280,40 @@ class TestAnalyzeListing:
         assert len(analyzer.client.models.calls) == 1
         assert sleeps == []
 
+    @pytest.mark.parametrize(
+        "msg",
+        [
+            "models.generate_content failed: 400 invalid argument",
+            "generateContent failed",
+            "migrate failed",
+            "inaccurate value",
+        ],
+    )
+    def test_non_rate_words_are_retried(self, sleeps, msg):
+        analyzer = make([RuntimeError(msg)])
+        result = analyzer.analyze_listing(PHONE, retry_count=3)
+        assert result == {"analyzed": False, "error": msg}
+        assert sleeps == [2, 4]
+        assert len(analyzer.client.models.calls) == 3
+
+    @pytest.mark.parametrize(
+        "msg",
+        [
+            "429 Too Many Requests",
+            "Rate limit exceeded",
+            "userRateLimitExceeded",
+            "RESOURCE_EXHAUSTED",
+            "quotaExceeded",
+            "QUOTA_EXCEEDED",
+        ],
+    )
+    def test_rate_limit_errors_are_fatal(self, sleeps, msg):
+        analyzer = make([RuntimeError(msg)])
+        result = analyzer.analyze_listing(PHONE, retry_count=3)
+        assert result == {"analyzed": False, "error": "API quota exceeded", "fatal": True}
+        assert len(analyzer.client.models.calls) == 1
+        assert sleeps == []
+
     def test_generic_error_retries_then_reports(self, sleeps):
         analyzer = make([ValueError("boom")])
         result = analyzer.analyze_listing(PHONE, retry_count=3)
@@ -473,6 +507,30 @@ class TestAnalyzeBatch:
         assert "gemini_analysis" not in phones[2]
         assert len(analyzer.client.models.calls) == 1
 
+    def test_generate_error_does_not_stop_batch(self, sleeps):
+        error = RuntimeError("models.generate_content failed: 400 invalid argument")
+        analyzer = make([error] * 3 + [GOOD_JSON])
+        phones = [{"title": f"P{i}", "price": i} for i in range(2)]
+        result = analyzer.analyze_batch(phones)
+        assert "fatal" not in result[0]["gemini_analysis"]
+        assert result[0]["gemini_analysis"]["analyzed"] is False
+        assert result[1]["gemini_analysis"]["analyzed"] is True
+
+    def test_fatal_error_keeps_unprocessed_phones(self):
+        analyzer = make([GOOD_JSON, RuntimeError("quota exceeded")])
+        phones = [{"title": f"P{i}", "price": i, "value_score": 50} for i in range(5)]
+        result = analyzer.analyze_batch(phones)
+        assert len(result) == 5
+        assert [p["title"] for p in result] == ["P0", "P1", "P2", "P3", "P4"]
+        assert result[1]["gemini_analysis"]["fatal"] is True
+        assert "gemini_analysis" not in result[2]
+
+    def test_fatal_error_with_max_phones_keeps_all_once(self):
+        analyzer = make([GOOD_JSON, RuntimeError("quota exceeded")])
+        phones = [{"title": f"P{i}", "price": i, "value_score": 50} for i in range(5)]
+        result = analyzer.analyze_batch(phones, max_phones=3)
+        assert [p["title"] for p in result] == ["P0", "P1", "P2", "P3", "P4"]
+
     def test_resumes_skipping_analyzed(self):
         analyzer = make()
         analyzer.checkpoint_file.write_text(json.dumps({"current_index": 1}))
@@ -490,6 +548,14 @@ class TestAnalyzeBatch:
         analyzer.checkpoint_file.write_text(json.dumps({"current_index": 0}))
         analyzer.analyze_batch([{"title": "A", "price": 1}])
         assert not analyzer.checkpoint_file.exists()
+
+    def test_fatal_error_keeps_checkpoint(self):
+        analyzer = make([GOOD_JSON, RuntimeError("quota exceeded")])
+        phones = [{"title": f"P{i}", "price": i, "value_score": 50} for i in range(3)]
+        analyzer.analyze_batch(phones)
+        assert analyzer.checkpoint_file.exists()
+        checkpoint = json.loads(analyzer.checkpoint_file.read_text())
+        assert checkpoint["current_index"] == 2
 
     def test_empty_list(self):
         analyzer = make()
