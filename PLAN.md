@@ -15,7 +15,7 @@
 - [x] ✅ 2026-12-10 MEDIUM #5: `extract_model_from_title` с `[aа]\s*(\d+)` без `\b` и проверки бренда: "Oppo A52" → "samsung a52" (`src/analysis/analyzer.py:224`) Сделано: `\b`, защита по бренду из `BRAND_PATTERNS`, слитные "SamsungA32", тесты `tests/test_exchange_wish.py`. Без бренда "A52" по-прежнему Samsung; связки вида "Samsung A51, Redmi 9" неоднозначны
 - [x] ✅ 2026-11-05 MEDIUM #6: `--phone-type iphone` давал FAILED и exit 1 (`main.py:332`). Починено, а не удалено: успех scrape считается по всем трём спискам, тест `tests/test_pipeline_phone_type.py`
 - [ ] MEDIUM #7: конфиг, который ничего не читает (`DAYS_BACK`, `MIN_VALUE_SCORE`, `REQUIRE_MARKET_DATA`, `MIN_BRAND_CONFIDENCE`, `LOG_*`): подключить или удалить
-- [ ] MEDIUM #9: ключ кэша LLM = MD5(title+price), `url` вместо `link` (`src/infrastructure/cache.py:97`)
+- [x] ✅ 2026-12-22 MEDIUM #9: ключ кэша LLM = MD5(title+price), `url` вместо `link`. Сделано: ключ из `link`+title+description+price; при `fetch_error` модель не зовётся (тесты `tests/test_cache.py`, `tests/test_gemini.py`)
 - [ ] MEDIUM #14: условие/процессор/экран/гарантия читают `title` до `strip_exchange_wish` (`src/analysis/analyzer.py:443`)
 - [ ] MEDIUM #15: вердикт Cerebras/OpenRouter и его бонус/штраф не видны в отчёте (`src/analysis/analyzer.py:1076`)
 - [ ] MEDIUM (риск): запрос количества слайса падает без перехвата и даёт пустой прогон (`src/core/async_scraper.py:235-252`) — [Risks](docs/system-design.md)

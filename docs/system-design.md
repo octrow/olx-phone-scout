@@ -10,7 +10,7 @@ Kind: one-shot CLI (single user, run by hand or by cron/systemd timer with `--no
 - Pacing: `DEFAULT_REQUEST_DELAY` 1.5 s, PoliteClient delay 0.75-1.5 s, 2 retries (measured, `src/core/constants.py:10`, `src/core/async_scraper.py:41,118-121`).
 - Kimovil: concurrency 2, 2.5 s delay (measured, `constants.py:24-25`). Specs cache has 260 rows (measured, `data/cache/kimovil_specs.db`, read-only).
 - Data dir: 52 MB sessions + 6.4 MB cache; largest single file `androids_analyzed.json` 12.4 MB (measured, `du`, `ls`).
-- LLM: opt-in only; top 50 phones per run max (`TOP_RECOMMENDATIONS_COUNT` 50), one call per phone, cached by MD5(title+price) (measured, logic-map step 7).
+- LLM: opt-in only; top 50 phones per run max (`TOP_RECOMMENDATIONS_COUNT` 50), one call per phone, cached by MD5(link+title+description+price) (logic-map step 7).
 - Latency target: none; a run may take minutes. Assumed 15 min is fine. Availability: not applicable (batch). Durability: results are re-scrapable; only `alerts_sent.json` and verdict caches are state worth keeping.
 
 ## 0. What exists
@@ -71,7 +71,7 @@ Every box is on the rung: one process, local files, SQLite where a key lookup ne
 - Access pattern: whole-file read, whole-file rewrite per run; lookups by link (dict in memory) and by model (SQLite PK). Single writer.
 - Files: `all_listings.json` (merge-only, grows forever, logic-map #3), `androids_analyzed.json` (12.4 MB on the widest session, written with `indent=2`), `responses.json` caches.
 - SQLite `phone_specs` (260 rows): right engine, PK lookup. Fine.
-- Cache pattern: cache-aside on disk. Kimovil: only successes cached, no TTL (specs of a released phone do not change; fine). LLM cache keyed MD5(title+price), no TTL: stale on description change (logic-map #9).
+- Cache pattern: cache-aside on disk. Kimovil: only successes cached, no TTL (specs of a released phone do not change; fine). LLM cache keyed MD5(link+title+description+price), no TTL.
 - Growth (measured size / assumed rate): sessions total 52 MB, the widest session 22 MB. At 1 run/day with merge-only growth and re-parsed whole JSON, a 7k-listing session is ~12 MB analyzed file; parse+dump of that is sub-second to seconds. Stays fine until ~100 MB per file (assumed), years away at this scan size.
 - Log volume: the largest session logs dir is 6.0 MB for one session (measured); rotation constants live in `infrastructure/logging` (logic-map "Logging").
 

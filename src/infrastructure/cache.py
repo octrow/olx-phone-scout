@@ -93,15 +93,10 @@ class CustomCache:  # TODO: consider using at least cachetools/diskcache/etc
             phone_data: Phone listing data
 
         Returns:
-            MD5 hash of URL or title+price
+            MD5 hash of link, title, description and price
         """
-        url = phone_data.get("url", "")
-        if url:
-            return hashlib.md5(url.encode()).hexdigest()
-
-        title = phone_data.get("title", "")
-        price = phone_data.get("price", 0)
-        key_str = f"{title}_{price}"
+        parts = (phone_data.get(k, "") for k in ("link", "title", "description", "price"))
+        key_str = "\x1f".join(map(str, parts))
         return hashlib.md5(key_str.encode()).hexdigest()
 
     def __len__(self) -> int:

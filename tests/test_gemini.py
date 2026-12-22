@@ -552,3 +552,34 @@ class TestSummary:
     def test_unknown_severity(self):
         phone = {"gemini_analysis": {"analyzed": True, "is_usable": True}}
         assert "UNKNOWN" in GeminiAnalyzer().get_analysis_summary(phone)
+
+
+class TestPromptAudit:
+    def test_failed_fetch_is_not_analyzed(self):
+        analyzer = make()
+        phone = {**PHONE, "fetch_error": "timeout"}
+        assert analyzer.analyze_listing(phone)["analyzed"] is False
+        assert asyncio.run(analyzer.analyze_listing_async(phone))["analyzed"] is False
+        assert not analyzer.client.models.calls
+        assert not analyzer.client.aio.models.calls
+
+    def test_bonus_is_clamped(self):
+        analyzer = make([json.dumps({"bonus_points": 300})])
+        assert analyzer.analyze_listing(PHONE)["bonus_points"] == 30
+
+    def test_model_not_found_is_not_a_quota_error(self, sleeps):
+        analyzer = make([RuntimeError("model is not supported for generateContent")])
+        assert "fatal" not in analyzer.analyze_listing(PHONE, retry_count=1)
+
+    def test_fatal_stop_keeps_remaining_phones(self):
+        analyzer = make([RuntimeError("Quota exceeded")])
+        phones = [{**PHONE, "title": str(n)} for n in range(4)]
+        assert analyzer.analyze_batch(phones, max_phones=3) == phones
+
+    def test_photos_mentioned_only_when_attached(self, monkeypatch):
+        analyzer = make(use_photos=True)
+        prompt = analyzer._create_analysis_prompt(PHONE)
+        assert "photos" not in prompt
+        monkeypatch.setattr(analyzer, "_upload_photos_to_content", lambda *a: (["IMG"], 1))
+        parts = analyzer._prepare_content_parts(prompt, {**PHONE, "photos": ["u"]}, "R")
+        assert "visible in the attached photos" in parts[0]

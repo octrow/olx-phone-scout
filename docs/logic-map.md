@@ -163,8 +163,9 @@ Branches:
 - cloud LLM enabled (Cerebras > OpenRouter) → analyses the first `min(gemini_top_n or top_count, top_count)` phones; `gemini_top_n` is set only with `--gemini`, so `--cerebras` alone analyses 50;
 - cloud failures → Gemini analyses those phones if Gemini is enabled; otherwise a warning;
 - Gemini enabled and no cloud LLM → Gemini analyses the first `min(gemini_top_n or top_count, top_count)` phones as primary;
-- verdict: bonus points added; suspicious −30; critical and unusable −60; major −25 (score floored at 0).
-Results are cached per session in `<provider>_cache/responses.json` (Gemini: `gemini_cache/`), key = MD5 of title + price: same title + price share a verdict, a new description reuses the old one (#9).
+- a phone whose listing page failed to load (`fetch_error`) is not sent to the model and nothing is cached;
+- verdict: bonus points (clamped to 0..30) added; suspicious −30; critical and unusable −60; major −25 (score floored at 0).
+Results are cached per session in `<provider>_cache/responses.json` (Gemini: `gemini_cache/`), key = MD5 of link + title + description + price: a changed description is analysed again.
 Fails: a phone whose analysis fails keeps its score; error is only counted.
 Module: `analysis/analyzer`, `ai/cloud_llm`, `ai/gemini`, `infrastructure/cache`
 
@@ -172,7 +173,7 @@ Module: `analysis/analyzer`, `ai/cloud_llm`, `ai/gemini`, `infrastructure/cache`
 
 Decides: what lands on disk.
 Writes `androids_analyzed.json` (all phones), `TOP_<N>_ANDROID.json`, `reports/TOP_RECOMMENDATIONS_<timestamp>.txt` (top N, with warnings, factors, description cut to 500 chars). `MIN_VALUE_SCORE` is not applied (#7).
-The report prints only a Gemini verdict; a Cerebras/OpenRouter verdict (issues, recommendation) is in the JSON only (#15).
+The report prints only a Gemini verdict; a Cerebras/OpenRouter verdict (issues, bonus reasons) is in the JSON only (#15).
 Console shows the top 5. No analyzed phones → stage returns False, nothing written.
 Module: `analysis/analyzer`, `core/config`
 
@@ -205,6 +206,5 @@ Module: `infrastructure/logging`
 - A listing removed after its details were cached stays in the ranking and alerts; removal is only found when a fetch happens (#4).
 - A bare "A52" with no brand word is still read as Samsung; "Samsung A51, Redmi 9" style bundles stay ambiguous (#5).
 - `--days-back`, `MIN_VALUE_SCORE`, `REQUIRE_MARKET_DATA`, `MIN_BRAND_CONFIDENCE`, `LOG_*` config do nothing (#7).
-- AI verdict cache keyed on title + price: equal listings share a verdict, new descriptions are not re-read (#9).
 - Condition, chip, display, warranty read the exchange-wish part of the title (#14).
 - Cloud LLM verdict text never reaches the report (#15).

@@ -252,9 +252,9 @@ class TestPhoneCacheKey:
     """Test phone cache key generation"""
 
     def test_generate_key_from_url(self):
-        """Generate cache key from URL (MD5 hash)"""
+        """Generate cache key from link (MD5 hash)"""
         phone_data = {
-            "url": "https://olx.kz/listing/12345",
+            "link": "https://olx.kz/listing/12345",
             "title": "Samsung S24",
             "price": 100000,
         }
@@ -263,12 +263,12 @@ class TestPhoneCacheKey:
 
         assert isinstance(key, str)
         assert len(key) == 32  # MD5 hash length
-        # Same URL should produce same hash
+        # Same link should produce same hash
         key2 = CustomCache.generate_phone_cache_key(phone_data)
         assert key == key2
 
     def test_generate_key_from_title_price(self):
-        """Generate cache key from title+price when no URL"""
+        """Generate cache key from title+price when no link"""
         phone_data = {
             "title": "Samsung S24 Ultra",
             "price": 150000,
@@ -299,15 +299,15 @@ class TestPhoneCacheKey:
 
         assert key1 != key2
 
-    def test_generate_key_url_takes_priority(self):
-        """URL takes priority over title+price"""
+    def test_generate_key_uses_link(self):
+        """Different links give different keys"""
         phone1 = {
-            "url": "https://olx.kz/listing/1",
+            "link": "https://olx.kz/listing/1",
             "title": "Samsung S24",
             "price": 100000,
         }
         phone2 = {
-            "url": "https://olx.kz/listing/2",
+            "link": "https://olx.kz/listing/2",
             "title": "Samsung S24",
             "price": 100000,
         }
@@ -315,8 +315,16 @@ class TestPhoneCacheKey:
         key1 = CustomCache.generate_phone_cache_key(phone1)
         key2 = CustomCache.generate_phone_cache_key(phone2)
 
-        # Different URLs = different keys (even if title+price same)
+        # Different links = different keys (even if title+price same)
         assert key1 != key2
+
+    def test_generate_key_changes_with_description(self):
+        """A verdict made without the description is not reused once it appears"""
+        phone = {"link": "https://olx.kz/listing/1", "title": "Samsung S24", "price": 100000}
+
+        assert CustomCache.generate_phone_cache_key(phone) != CustomCache.generate_phone_cache_key(
+            {**phone, "description": "трещина"}
+        )
 
     def test_generate_key_empty_data(self):
         """Handle empty phone data"""

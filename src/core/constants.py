@@ -185,3 +185,13 @@ SUCCESS_FILE_SAVED = "File saved: {}"
 WARNING_NO_MARKET_DATA = "No market price data available for: {}"
 WARNING_LOW_CONFIDENCE = "Low confidence brand detection: {}"
 WARNING_RATE_LIMIT = "Rate limit approaching, slowing down..."
+
+# LLM verdict bonus
+MAX_BONUS_POINTS = 30
+
+
+def clamp_bonus(analysis: dict) -> None:
+    """Keep LLM bonus points within 0..MAX_BONUS_POINTS (seller text reaches the prompt)."""
+    if "bonus_points" in analysis:
+        bonus = int(analysis["bonus_points"] or 0)
+        analysis["bonus_points"] = max(0, min(MAX_BONUS_POINTS, bonus))
