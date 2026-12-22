@@ -12,8 +12,6 @@ GOOD_JSON = json.dumps(
         "severity": "none",
         "is_usable": True,
         "issues_found": [],
-        "bonus_points": 0,
-        "bonus_reasons": [],
         "is_suspicious": False,
         "confidence": 0.9,
     }
@@ -356,19 +354,6 @@ class TestAnalyzeListingAsync:
 
 
 class TestAdjustments:
-    def test_bonus_applied(self):
-        phone = {"value_score": 50}
-        assert GeminiAnalyzer()._apply_bonus_adjustment(phone, 20) == 1
-        assert phone["value_score"] == 70
-        assert phone["gemini_bonus"] == 20
-
-    def test_bonus_skipped_without_score_or_points(self):
-        analyzer = GeminiAnalyzer()
-        phone = {"value_score": 50}
-        assert analyzer._apply_bonus_adjustment(phone, 0) == 0
-        assert phone == {"value_score": 50}
-        assert analyzer._apply_bonus_adjustment({}, 10) == 0
-
     def test_critical_penalty(self):
         phone = {"value_score": 100}
         result = GeminiAnalyzer()._apply_penalty_adjustments(
@@ -417,13 +402,13 @@ class TestAdjustments:
 
     def test_process_result(self):
         analyzer = GeminiAnalyzer()
-        assert analyzer._process_gemini_result({}, {"analyzed": False}) == (0, 1, 0, 0, 0)
+        assert analyzer._process_gemini_result({}, {"analyzed": False}) == (0, 1, 0, 0)
         phone = {"value_score": 50}
         res = analyzer._process_gemini_result(
             phone, {"analyzed": True, "bonus_points": 10, "severity": "major"}
         )
-        assert res == (1, 0, 1, 0, 1)
-        assert phone["value_score"] == 35
+        assert res == (1, 0, 0, 1)
+        assert phone["value_score"] == 25  # a bonus in the reply is ignored
 
 
 class TestCheckpoint:
@@ -460,7 +445,7 @@ class TestAnalyzeBatch:
         assert "gemini_analysis" not in result[2]
         assert len(analyzer.client.models.calls) == 2
 
-    def test_applies_bonus_and_penalty(self):
+    def test_applies_only_penalties(self):
         good = json.dumps({"severity": "none", "is_usable": True, "bonus_points": 20})
         bad = json.dumps({"severity": "critical", "is_usable": False})
         analyzer = make([good, bad])
@@ -469,8 +454,7 @@ class TestAnalyzeBatch:
             {"title": "B", "price": 2, "value_score": 80},
         ]
         result = analyzer.analyze_batch(phones)
-        assert result[0]["value_score"] == 70
-        assert result[0]["gemini_bonus"] == 20
+        assert result[0]["value_score"] == 50
         assert result[1]["value_score"] == 20
 
     def test_failed_analysis_leaves_score(self, sleeps):
@@ -523,8 +507,6 @@ class TestSummary:
             "gemini_analysis": {
                 "analyzed": True,
                 "severity": "major",
-                "bonus_points": 15,
-                "bonus_reasons": ["box"],
                 "is_suspicious": True,
                 "suspicious_flags": ["price too low"],
                 "is_usable": False,
@@ -533,8 +515,6 @@ class TestSummary:
         }
         summary = GeminiAnalyzer().get_analysis_summary(phone)
         assert "MAJOR" in summary
-        assert "Bonus: +15 points" in summary
-        assert "box" in summary
         assert "SUSPICIOUS" in summary
         assert "price too low" in summary
         assert "NOT USABLE" in summary
@@ -544,7 +524,6 @@ class TestSummary:
         phone = {"gemini_analysis": {"analyzed": True, "severity": "none", "is_usable": True}}
         summary = GeminiAnalyzer().get_analysis_summary(phone)
         assert "NONE" in summary
-        assert "Bonus" not in summary
         assert "SUSPICIOUS" not in summary
         assert "NOT USABLE" not in summary
         assert "Defects" not in summary
@@ -562,10 +541,6 @@ class TestPromptAudit:
         assert asyncio.run(analyzer.analyze_listing_async(phone))["analyzed"] is False
         assert not analyzer.client.models.calls
         assert not analyzer.client.aio.models.calls
-
-    def test_bonus_is_clamped(self):
-        analyzer = make([json.dumps({"bonus_points": 300})])
-        assert analyzer.analyze_listing(PHONE)["bonus_points"] == 30
 
     def test_model_not_found_is_not_a_quota_error(self, sleeps):
         analyzer = make([RuntimeError("model is not supported for generateContent")])

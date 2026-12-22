@@ -689,9 +689,7 @@ class AndroidAnalyzer:
                 f"⚠️  Gemini failures: {failed_count} (will use Tier 2 fallback if available)"
             )
 
-        score_changes = sum(
-            1 for p in androids[:gemini_count] if p.get("gemini_penalty") or p.get("gemini_bonus")
-        )
+        score_changes = sum(1 for p in androids[:gemini_count] if p.get("gemini_penalty"))
         logger.info(f"📊 Scores adjusted by Gemini: {score_changes}")
         logger.info(f"✅ Gemini analysis complete! ({analyzed_count}/{gemini_count} successful)")
 

@@ -10,7 +10,7 @@ import pytest
 from src.ai.cloud_llm import CloudLLMAnalyzer
 from src.core import config
 
-ANSWER = '{"severity": "none", "is_usable": true, "bonus_points": 5}'
+ANSWER = '{"severity": "none", "is_usable": true}'
 
 
 class _FakeOpenAI(BaseHTTPRequestHandler):
@@ -78,7 +78,7 @@ def analyzer(monkeypatch, tmp_path):
 def test_streamed_completion_is_assembled_and_parsed(analyzer):
     assert analyzer.enabled
     text = analyzer._send_llm_request("system", "user")
-    assert analyzer._parse_json_response(text)["bonus_points"] == 5
+    assert analyzer._parse_json_response(text)["severity"] == "none"
 
 
 def test_async_completion_returns_message_content(analyzer):

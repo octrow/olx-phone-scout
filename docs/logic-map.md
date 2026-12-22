@@ -21,7 +21,7 @@ CLI args → config overrides → session dir
   ├─ 4  Kimovil specs ........ which spec sheet belongs to each title
   ├─ 5  Score ................ how many points each phone gets, from title + specs + cached description
   ├─ 6  Details .............. which top phones get their listing page read, then re-score them
-  ├─ 7  AI analysis .......... which top phones get a defect / bonus verdict
+  ├─ 7  AI analysis .......... which top phones get a defect verdict
   ├─ 8  Save + report ........ what is written to disk
   └─ 9  Notify ............... which top listings are new since the last alert
   │
@@ -156,7 +156,7 @@ Module: `fetchers/listing_fetcher`, `fetchers/listing_parser`, `core/browser_tra
 
 ### 7. AI analysis
 
-Decides: defect and bonus verdict for the top phones; adds or subtracts points.
+Decides: defect verdict for the top phones; only subtracts points (condition, kit and warranty are scored by rules).
 In: sorted phones. Out: `<provider>_analysis`, changed `value_score`, re-sort.
 Branches:
 - no cloud LLM and no Gemini enabled (flag missing or API key missing) → step skipped;
@@ -164,7 +164,7 @@ Branches:
 - cloud failures → Gemini analyses those phones if Gemini is enabled; otherwise a warning;
 - Gemini enabled and no cloud LLM → Gemini analyses the first `min(gemini_top_n or top_count, top_count)` phones as primary;
 - a phone whose listing page failed to load (`fetch_error`) is not sent to the model and nothing is cached;
-- verdict: bonus points (clamped to 0..30) added; suspicious −30; critical and unusable −60; major −25 (score floored at 0).
+- verdict: suspicious −30; critical and unusable −60; major −25 (score floored at 0).
 Results are cached per session in `<provider>_cache/responses.json` (Gemini: `gemini_cache/`), key = MD5 of link + title + description + price: a changed description is analysed again.
 Fails: a phone whose analysis fails keeps its score; error is only counted.
 Module: `analysis/analyzer`, `ai/cloud_llm`, `ai/gemini`, `infrastructure/cache`
@@ -173,7 +173,7 @@ Module: `analysis/analyzer`, `ai/cloud_llm`, `ai/gemini`, `infrastructure/cache`
 
 Decides: what lands on disk.
 Writes `androids_analyzed.json` (all phones), `TOP_<N>_ANDROID.json`, `reports/TOP_RECOMMENDATIONS_<timestamp>.txt` (top N, with warnings, factors, description cut to 500 chars). `MIN_VALUE_SCORE` is not applied (#7).
-The report prints only a Gemini verdict; a Cerebras/OpenRouter verdict (issues, bonus reasons) is in the JSON only (#15).
+The report prints only a Gemini verdict; a Cerebras/OpenRouter verdict (issues) is in the JSON only (#15).
 Console shows the top 5. No analyzed phones → stage returns False, nothing written.
 Module: `analysis/analyzer`, `core/config`
 
