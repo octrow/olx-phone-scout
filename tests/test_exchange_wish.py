@@ -117,3 +117,24 @@ def test_pixel_a_suffix_must_stand_alone():
     }
     for title, model in cases.items():
         assert analyzer.extract_model_from_title(title) == model, title
+
+
+def test_samsung_galaxy_note_is_not_redmi_note():
+    analyzer = AndroidAnalyzer.__new__(AndroidAnalyzer)
+    analyzer.market_prices = MARKET_PRICES
+    for title in (
+        "Samsung Galaxy Note 20 Ultra",
+        "Galaxy Note 10 Plus",
+        "Samsung Note 9 128gb",
+        "Самсунг Галакси Ноте 20",
+        "Samsung Galaxy Note 10 Pro",
+    ):
+        assert analyzer.extract_model_from_title(title) is None, title
+    assert analyzer.get_market_price_info("samsung galaxy note 10 pro") is None
+    cases = {
+        "Note 12 Pro 256gb": "redmi note 12 pro",
+        "Нот 13": "redmi note 13",
+        "Ноте 11 Pro": "redmi note 11 pro",
+    }
+    for title, model in cases.items():
+        assert analyzer.extract_model_from_title(title) == model, title

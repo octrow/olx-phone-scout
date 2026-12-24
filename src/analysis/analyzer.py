@@ -283,12 +283,15 @@ class AndroidAnalyzer:
                 r"(?:redmi|редми|ридми|redmy)\s*(?:note|ноте?|нод)\s*(\d+)",
                 lambda m: f"redmi note {m.group(1)}",
             ),
-            # Standalone "Note X pro" - assume Redmi
+            # Standalone "Note X" - assume Redmi unless the title names Samsung/Galaxy
             (
-                r"\b(?:note|нот|ноте)\s*(\d+)\s*(?:pro|про)",
+                rf"^(?!.*(?:{SAMSUNG_WORDS})).*?\b(?:note|нот|ноте)\s*(\d+)\s*(?:pro|про)",
                 lambda m: f"redmi note {m.group(1)} pro",
             ),
-            (r"\b(?:note|нот|ноте)\s*(\d+)", lambda m: f"redmi note {m.group(1)}"),
+            (
+                rf"^(?!.*(?:{SAMSUNG_WORDS})).*?\b(?:note|нот|ноте)\s*(\d+)",
+                lambda m: f"redmi note {m.group(1)}",
+            ),
             # Redmi base models
             (r"(?:redmi|редми|ридми)\s*(\d+)x?", lambda m: f"redmi {m.group(1)}"),
             # POCO (supports spaces: "poco f 6 pro")
