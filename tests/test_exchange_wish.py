@@ -104,3 +104,16 @@ def test_cyrillic_preposition_s_is_not_samsung_s_series():
     }
     for title, model in cases.items():
         assert analyzer.extract_model_from_title(title) == model, title
+
+
+def test_pixel_a_suffix_must_stand_alone():
+    analyzer = AndroidAnalyzer.__new__(AndroidAnalyzer)
+    cases = {
+        "Google Pixel 8 Almaty 128gb": "pixel 8",
+        "Pixel 7 android": "pixel 7",
+        "Pixel 8a": "pixel 8a",
+        "Google Pixel 7a 128gb": "pixel 7a",
+        "Pixel 8 Pro": "pixel 8 pro",
+    }
+    for title, model in cases.items():
+        assert analyzer.extract_model_from_title(title) == model, title

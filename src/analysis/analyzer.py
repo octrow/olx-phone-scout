@@ -299,7 +299,7 @@ class AndroidAnalyzer:
             (r"poco\s*m\s*(\d+)", lambda m: f"poco m{m.group(1)}"),
             # Google Pixel
             (r"pixel\s*(\d+)\s*(?:pro|про)", lambda m: f"pixel {m.group(1)} pro"),
-            (r"pixel\s*(\d+)\s*a", lambda m: f"pixel {m.group(1)}a"),
+            (r"pixel\s*(\d+)\s*a\b", lambda m: f"pixel {m.group(1)}a"),
             (r"pixel\s*(\d+)", lambda m: f"pixel {m.group(1)}"),
             # OnePlus (supports "One plus", "Oneplus", "One Plus")
             (r"(?:oneplus|one\s*plus)\s*(\d+)\s*r", lambda m: f"oneplus {m.group(1)}r"),
