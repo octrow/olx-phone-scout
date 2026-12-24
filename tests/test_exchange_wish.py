@@ -87,3 +87,20 @@ def test_other_brand_a_series_is_not_samsung():
         "Ericsson A1018s",
     ):
         assert analyzer.extract_model_from_title(title) is None, title
+
+
+def test_cyrillic_preposition_s_is_not_samsung_s_series():
+    analyzer = AndroidAnalyzer.__new__(AndroidAnalyzer)
+    cases = {
+        "Redmi Note 12 с 128gb": "redmi note 12",
+        "Xiaomi 13 с 8/256": "xiaomi 13",
+        "Samsung S23 с 256gb": "samsung s23",
+        "Galaxy S23 с 128": "samsung s23",
+        "Samsung S21 FE с 128": "samsung s21 fe",
+        "Самсунг с 24": "samsung s24",
+        "самсунг с24 ультра": "samsung s24 ultra",
+        "Самсунг Галакси с 23": "samsung s23",
+        "S22 128gb": "samsung s22",
+    }
+    for title, model in cases.items():
+        assert analyzer.extract_model_from_title(title) == model, title
