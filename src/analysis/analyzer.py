@@ -93,6 +93,9 @@ def max_plausible_discount(release_year: int, now_year: int | None = None) -> in
 
 # Samsung A-series: brand named in the title, or glued to the model ("SamsungA32")
 SAMSUNG_WORDS = "samsung|самсунг|galaxy|галакси"
+# A Latin 's' can stand alone, but a Cyrillic 'с' only counts right after a Samsung word,
+# because on its own it is the preposition "with"
+SAMSUNG_S = rf"(?:\bs|(?:{SAMSUNG_WORDS})\s*с)"
 # "A<digits>" next to any other brand is not a Samsung Galaxy A. Aliases come from BRAND_PATTERNS
 # (+ brands it does not list). Left out: the Samsung ones; "google" (the word "гугл аккаунт"
 # is common in Samsung listings, Pixel is its own brand key); iPhone's bare-number patterns
@@ -234,14 +237,20 @@ class AndroidAnalyzer:
             # Samsung Z Fold/Flip series
             (r"z\s*(?:фолд|fold)\s*(\d+)", lambda m: f"samsung z fold{m.group(1)}"),
             (r"z\s*(?:флип|flip)\s*(\d+)", lambda m: f"samsung z flip{m.group(1)}"),
-            # Samsung S series (supports Cyrillic 'с' and spaces)
-            (r"\b[sс]\s*(\d+)\s*fe", lambda m: f"samsung s{m.group(1)} fe"),
-            (r"\b[sс]\s*(\d+)\s*(?:ultra|ультра)", lambda m: f"samsung s{m.group(1)} ultra"),
-            (r"\b[sс]\s*(\d+)\s*(?:plus|\+|плюс)", lambda m: f"samsung s{m.group(1)} plus"),
+            # Samsung S series (Cyrillic 'с' only right after a Samsung word, see SAMSUNG_S)
+            (rf"{SAMSUNG_S}\s*(\d+)\s*fe", lambda m: f"samsung s{m.group(1)} fe"),
+            (
+                rf"{SAMSUNG_S}\s*(\d+)\s*(?:ultra|ультра)",
+                lambda m: f"samsung s{m.group(1)} ultra",
+            ),
+            (
+                rf"{SAMSUNG_S}\s*(\d+)\s*(?:plus|\+|плюс)",
+                lambda m: f"samsung s{m.group(1)} plus",
+            ),
             (r"galaxy\s*s\s*(\d+)\s*fe", lambda m: f"samsung s{m.group(1)} fe"),
             (r"galaxy\s*s\s*(\d+)\s*(?:ultra|ультра)", lambda m: f"samsung s{m.group(1)} ultra"),
             (r"galaxy\s*s\s*(\d+)\s*(?:plus|\+|плюс)", lambda m: f"samsung s{m.group(1)} plus"),
-            (r"\b[sс]\s*(\d+)", lambda m: f"samsung s{m.group(1)}"),
+            (rf"{SAMSUNG_S}\s*(\d+)", lambda m: f"samsung s{m.group(1)}"),
             (r"galaxy\s*s\s*(\d+)", lambda m: f"samsung s{m.group(1)}"),
             # Samsung A series (Cyrillic support)
             # Brand guard: skipped when the title names Samsung; "Oppo A52" / "Realme A5" are not
