@@ -430,7 +430,7 @@ class AsyncOLXScraper:
             by_link = {item["link"]: item for item in existing_listings if "link" in item}
             existing_links = set(by_link)
 
-            # Add new listings; refresh price/title of known ones
+            # Add new listings; refresh price/title/last-seen time of known ones
             new_count = 0
             for listing in self.listings:
                 known = by_link.get(listing["link"])
@@ -438,6 +438,9 @@ class AsyncOLXScraper:
                     for key in ("price", "title"):
                         if listing.get(key):
                             known[key] = listing[key]
+                    # scraped_at = when the price was last seen: an unparsed price stays old
+                    if listing.get("price") and listing.get("scraped_at"):
+                        known["scraped_at"] = listing["scraped_at"]
                 elif listing["link"] not in existing_links:
                     existing_listings.append(listing)
                     existing_links.add(listing["link"])

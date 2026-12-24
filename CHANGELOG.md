@@ -10,7 +10,15 @@ All notable changes to this project are documented here. The format follows
 - `--notify`: after the analysis, listings that entered the top 10 since the last notification are
   sent to a Telegram chat (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`). Sent links are remembered per
   session; a failed send never fails the run. README explains scheduling with a systemd timer or cron.
+- Used-price median: asking prices of all sessions are kept in `data/cache/olx_prices.db`; a listing
+  10/20/30% below its model's 60-day median gets 5/10/15 points, 50%+ below is flagged. The report
+  shows the median and sample size. Only used phones of private sellers count, and a model of another
+  brand than the detected one is skipped. **Scores and the top-N order shift.**
 - Dependency: `tg-toolkit` (Bot API push; pulls in `telethon`).
+
+### Changed
+- Storage written as "12/512", "128/8", "12-512", "8+128", "256 ГБ", "128г" or "256 гиг" in a title now earns storage points.
+- A re-scraped listing's `scraped_at` is now the last time its price was seen, not the first.
 
 ## [1.0.6] - 2026-11-05
 

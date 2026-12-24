@@ -20,6 +20,12 @@ from other marketplaces; price trends or charts.
   from the current run only. Rejected: a run is cut to its price window, so in a 150–160k run every model's
   median lands near 155k and the factor means nothing. Pooling all sessions widens the sample; dedup by link
   stops a listing seen in ten runs from counting ten times.
+- **Used means used.** Shops and "Новый" listings (status comes from the title) are compared with the median but
+  never counted; a stored entry is deleted when its listing turns out to be one. Broken and swap listings stay.
+- **Brand guard.** The model recognizer reads "Samsung Note 20" as a Redmi and "Redmi 13 S" as a Galaxy S8, so a
+  model of another brand than `detected_brand` is dropped. A title that names the model's brand wins, because
+  "Redmi Note 11pro" is detected as iPhone.
+- **`seen_at` is `scraped_at`,** refreshed by the merge only together with a parsed price.
 - **Median, not mean.** OLX has fake 1 KZT and inflated listings; the median ignores them without a separate
   outlier filter.
 - **60-day window, minimum 5 samples.** Used prices drift; two months keeps enough data for common models. Both

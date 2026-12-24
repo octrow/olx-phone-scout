@@ -260,6 +260,11 @@ async def run_analyzer(  # noqa: PLR0913
             logger.info(f"      {title}")
             if discount and discount > 0:
                 logger.info(f"      💎 {discount:.0f}% OFF market price")
+            if phone.get("market_median"):
+                logger.info(
+                    f"      📊 Used median {phone['market_median']:,} KZT "
+                    f"from {phone['market_median_samples']} listings"
+                )
             for warning in phone.get("warnings", []):
                 logger.warning(f"      ⚠️  {warning}")
 

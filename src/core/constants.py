@@ -55,6 +55,10 @@ MAX_CONDITION_SCORE = 20
 MAX_BRAND_SCORE = 30
 MAX_CAMERA_SCORE = 50
 
+# Median used price from our own listing history
+MEDIAN_WINDOW_DAYS = 60
+MEDIAN_MIN_SAMPLES = 5
+
 # screen hz
 HZ_90 = 90
 HZ_120 = 120

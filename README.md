@@ -51,6 +51,9 @@ The top of the report from `./run.sh --min-price 15000 --max-price 80000 --phone
 - Adds specs from Kimovil: screen, chipset, AnTuTu, battery, charging, DxOMark. Cached in SQLite.
 - Scores value: discount from the market price (102 models), release year, tier, storage, RAM,
   camera and condition. Implausible discounts are capped. Out-of-town listings and shops are flagged.
+- Compares with the used market: the median asking price of the same model (and storage) seen in the
+  last 60 days, at least 5 listings. 10/20/30% below it adds 5/10/15 points; 50% or more below is
+  flagged as suspicious and adds nothing. Shops and new phones are compared but not counted.
 - Optional AI pass. Gemini, Cerebras or OpenRouter read the description (and optionally the photos)
   for defects and extras. The rest of the pipeline needs no API key.
 
@@ -128,7 +131,8 @@ Each run writes to a session folder named after its settings, e.g.
 - `reports/TOP_RECOMMENDATIONS_{timestamp}.txt`: the ranked, human-readable report
 - `logs/`: one log per pipeline step
 
-Kimovil specs are cached for all sessions in `data/cache/kimovil_specs.db`.
+Kimovil specs are cached for all sessions in `data/cache/kimovil_specs.db`, and asking prices (for the
+used median) are kept in `data/cache/olx_prices.db`.
 
 ## Configuration
 

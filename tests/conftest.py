@@ -194,3 +194,9 @@ def mock_cloud_llm_response():
         ],
         "usage": {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120},
     }
+
+
+@pytest.fixture(autouse=True)
+def _tmp_price_history(tmp_path, monkeypatch):
+    """Analyzer runs in tests must not write into the real data/cache/olx_prices.db."""
+    monkeypatch.setattr("src.analysis.price_history.db_path", lambda: tmp_path / "olx_prices.db")

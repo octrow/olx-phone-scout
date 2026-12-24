@@ -23,11 +23,19 @@
 - [ ] MEDIUM (риск): нет защиты от параллельных запусков на одной сессии, нужен lockfile — [Risks](docs/system-design.md)
 - [ ] MEDIUM (риск): нет breaker для блокировок Kimovil/OLX (стоп после N подряд 429/403) — [Risks](docs/system-design.md)
 - [ ] LOW: #8, #10, #11, #16 — шум и долг, список в [плане](docs/plans/2026-11-05-logic-map-fixes.md)
+- [ ] MEDIUM: в медиану б/у цен попадают объявления «на запчасти», «не работает», «без экрана» (спека их не исключает): занижают медиану (`src/analysis/analyzer.py` `_record_prices`)
+- [ ] MEDIUM: `extract_model_from_title` склеивает варианты ("Note 10C" → redmi note 10, "Mi 9T" → xiaomi 9), медианы смешивают разные модели
+- [ ] MEDIUM: `get_storage_score` по спекам Kimovil читает "1tb" как 1 ГБ: любые `storage_variants` получают 20 очков «1TB» (`src/analysis/scoring.py`)
+- [ ] LOW: история цен ключуется ссылкой целиком; если продавец сменил заголовок и slug изменился при том же ID, объявление посчитается дважды
+- [ ] LOW: `uv run mypy src` даёт 10 ошибок import-untyped (нет стабов tqdm, tg_toolkit), и на HEAD тоже
+- [ ] MEDIUM: медианы дорогих моделей искажены сессиями с узким ценовым окном (S25 Ultra: 157 500, подделка за 120 000 получает +10 вместо флага)
+- [ ] MEDIUM: парсер цены читает «40 000.35 тг» как 4 000 035 и игнорирует «$» (было до медианы, теперь портит и её)
+- [ ] LOW: статус «Новый» берётся из заголовка по словам новый/новое/новая, поэтому «как новый» (19 из 302) не попадает в медиану
 - [ ] Issue [#12](https://github.com/octrow/olx-phone-scout/issues/12): "Total after merge" логируется дважды за scrape
 
 ## Планы и фичи
 
-- [ ] openspec `add-olx-market-median`: медиана цен по модели из истории объявлений — [tasks](openspec/changes/add-olx-market-median/tasks.md)
+- [~] openspec `add-olx-market-median`: медиана цен по модели из истории объявлений. 2026-12-25 реализовано (все задачи, доработки по ревью), не закоммичено; осталась архивация — [tasks](openspec/changes/add-olx-market-median/tasks.md)
 - [ ] openspec `add-daily-run-alerts`: `--notify` и `alerts.py` уже в коде, задачи в tasks.md не отмечены; сверить, закрыть и заархивировать — [tasks](openspec/changes/add-daily-run-alerts/tasks.md)
 - [ ] Реальные рыночные цены вместо ручной таблицы — [CLAUDE.md, Future Roadmap](CLAUDE.md)
 - [ ] Закрыть logic-map: у каждой находки ✅ или решение "оставить" с причиной; Known gaps в карте = открытые HIGH/MEDIUM — [Done when](docs/plans/2026-11-05-logic-map-fixes.md)

@@ -8,13 +8,25 @@ and uses that estimate to reward listings priced below the used market and flag 
 ## ADDED Requirements
 
 ### Requirement: Price history across runs
-The system SHALL record, for every analyzed listing, its link, recognized model, storage (when stated in the
-title), asking price and the time it was seen, in a price history shared by all sessions. A listing seen again
-SHALL update its existing entry rather than add a second one.
+The system SHALL record, for every analyzed used listing of a private seller, its link, recognized model,
+storage (when stated in the title), asking price and the time it was seen, in a price history shared by all
+sessions. A listing seen again SHALL update its existing entry rather than add a second one. A shop listing or a
+listing with the condition "Новый" SHALL NOT be recorded, and an entry already stored for it SHALL be removed;
+it MAY still be compared with the median. A listing whose recognized model belongs to another brand than the one
+detected for the listing SHALL be neither recorded nor compared, unless its title names the model's brand.
+Xiaomi, Redmi and Poco count as one brand, as do Samsung and Galaxy, and Google and Pixel.
 
 #### Scenario: Same listing in two runs
 - **WHEN** a listing with the same link is analyzed in two runs and its price changed between them
 - **THEN** the price history holds one entry for that link, with the latest price and time seen
+
+#### Scenario: Shop or new phone
+- **WHEN** a shop listing or a "Новый" listing is analyzed, and its link was recorded before
+- **THEN** the price history holds no entry for that link, and the listing is still compared with the median
+
+#### Scenario: Model of another brand
+- **WHEN** a listing detected as Samsung is recognized as "redmi note 20" and its title does not name Redmi
+- **THEN** it is not recorded and gets no median
 
 #### Scenario: Listing without a recognized model
 - **WHEN** the model of a listing cannot be recognized from its title

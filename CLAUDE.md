@@ -84,6 +84,9 @@ run.sh
 - `src/analysis/analyzer.py` - Main analyzer
 - `src/analysis/scoring.py` - Scoring rules & weights
 - `src/analysis/market_data.py` - Market price database (102 models)
+- `src/analysis/price_history.py` - asking prices of all sessions (`data/cache/olx_prices.db`, one row
+  per link) and the median used price per model/storage (`MEDIAN_WINDOW_DAYS`, `MEDIAN_MIN_SAMPLES`);
+  50%+ below the median is a warning, not points
 - Multi-factor scoring: discount, age, specs, condition
 
 **4. AI Integration**
@@ -267,6 +270,7 @@ Total Score =
   + Camera (0-32 pts)          # DXOMark score
   + Condition (0-20 pts)       # "excellent", "good", etc.
   + Price Range (0-25 pts)     # Within target range
+  + Used median (0-15 pts)     # 10/20/30% below the model's median in data/cache/olx_prices.db
 ```
 
 ### 3. AI Analysis (Optional)

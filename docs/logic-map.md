@@ -86,7 +86,7 @@ Branches:
 - card without a link → skipped; link already seen → skipped.
 `--days-back` is only logged: nothing sends it to OLX or filters by date (#7).
 Fails: a failed page is logged and skipped, the rest is kept. A failure in a count request (`_price_slices`) is not caught there and ends the step with `([], [], [])`. Zero listings → step returns empty, pipeline goes on.
-Then `merge_with_existing`: loads `all_listings.json` of the session, adds only links not yet present. Old entries are never refreshed or removed (#3).
+Then `merge_with_existing`: loads `all_listings.json` of the session, adds links not yet present and refreshes price and title of known ones, and `scraped_at` (last seen) when a price was parsed. Old entries are never removed (#3).
 Then `save_results`: writes `all_listings.json`, `iphones.json`, `androids.json`, `unknown.json`. `PHONE_TYPE_FILTER` empties the other list in the result tuple and in its file (android → `iphones.json` written empty; step 2 refills it). Also writes `session_info.json`.
 The step's success flag is true when any of the three lists is non-empty, so `--phone-type iphone` no longer reports FAILED (#6, fixed 2026-11-05).
 Module: `core/async_scraper`, `core/browser_transport`, `core/config`
@@ -136,11 +136,13 @@ Branches:
 - storage, RAM, chip, display: specs first, title as fallback;
 - condition, battery health, warranty: read title + description; a fresh phone has none on the first pass, step 6 re-scores it;
 - camera: DXOMark table by extracted model (exact, then substring either way), tier default otherwise; no extracted model → tier default, no DXOMark;
-- price-range points; score floored at 0;
-- `is_business` → 🏪 warning; `city` != `HOME_CITY` → 📍 warning; warnings never change the score.
+- price-range points;
+- used median: before the first scoring pass every used private-seller phone (not `is_business`, status not "Новый") with a recognized model, a link and a price is upserted by link into `data/cache/olx_prices.db` (all sessions; `seen_at` = `scraped_at`, an older sighting never overwrites a newer one). Median of the last 60 days for model + storage if 5+ entries, else for the model if 5+, else none; the listing itself counts if recorded. Shop and new phones are compared but removed from the store. A model of another brand than `detected_brand` ("Samsung Note 20" → redmi note 20) is neither recorded nor compared, unless the title names that brand; Xiaomi/Redmi/Poco are one brand. 10/20/30% below → 5/10/15 points; 50%+ below → 🚩 warning, no points. Independent of the market table. No filtering of broken, swap or accessory listings. Store unusable → warning, no factor for the rest of the run, run goes on;
+- score floored at 0;
+- `is_business` → 🏪 warning; `city` != `HOME_CITY` → 📍 warning; these and the 🚩 median warning never change the score.
 Exchange wish stripped for market, storage, RAM, camera, battery; condition, chip, display and warranty read the full title (#14).
 Output is sorted by score descending.
-Module: `analysis/analyzer`, `analysis/scoring`, `analysis/market_data`, `analysis/phone_normalizer`
+Module: `analysis/analyzer`, `analysis/scoring`, `analysis/market_data`, `analysis/price_history`, `analysis/phone_normalizer`
 
 ### 6. Details
 
@@ -202,9 +204,10 @@ Module: `infrastructure/logging`
 
 ## Known gaps
 
-- Merge keeps old prices and sold listings forever (#3).
+- Merge keeps sold listings forever (#3).
 - A listing removed after its details were cached stays in the ranking and alerts; removal is only found when a fetch happens (#4).
 - A bare "A52" with no brand word is still read as Samsung; "Samsung A51, Redmi 9" style bundles stay ambiguous (#5).
 - `--days-back`, `MIN_VALUE_SCORE`, `REQUIRE_MARKET_DATA`, `MIN_BRAND_CONFIDENCE`, `LOG_*` config do nothing (#7).
 - Condition, chip, display, warranty read the exchange-wish part of the title (#14).
 - Cloud LLM verdict text never reaches the report (#15).
+- The used median counts broken and for-parts listings, and model extraction merges variants ("Note 10C" → note 10, "Mi 9T" → xiaomi 9).

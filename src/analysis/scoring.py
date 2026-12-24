@@ -110,12 +110,53 @@ TIER_SCORES = {
 # UPDATED: 2025-11-02 - Storage less critical in cloud-first era, reduced from 34 to 20
 
 STORAGE_BONUS = [
-    {"keywords": ["1tb", "1 tb"], "points": 20, "label": "💾 Excellent 1TB storage"},
-    {"keywords": ["512gb", "512 gb"], "points": 15, "label": "💾 Great 512GB storage"},
-    {"keywords": ["256gb", "256 gb"], "points": 8, "label": "💾 Good 256GB storage"},
-    {"keywords": ["128gb", "128 gb"], "points": 3, "label": "💾 Adequate 128GB storage"},
-    {"keywords": ["64gb", "64 gb"], "points": 0, "label": "💾 Limited 64GB storage"},
+    {"gb": 1024, "keywords": ["1tb", "1 tb"], "points": 20, "label": "💾 Excellent 1TB storage"},
+    {"gb": 512, "keywords": ["512gb", "512 gb"], "points": 15, "label": "💾 Great 512GB storage"},
+    {"gb": 256, "keywords": ["256gb", "256 gb"], "points": 8, "label": "💾 Good 256GB storage"},
+    {"gb": 128, "keywords": ["128gb", "128 gb"], "points": 3, "label": "💾 Adequate 128GB storage"},
+    {"gb": 64, "keywords": ["64gb", "64 gb"], "points": 0, "label": "💾 Limited 64GB storage"},
 ]
+
+_STORAGE = r"(32|64|128|256|512|1024)"
+_RAM = r"(?:2|3|4|6|8|12|16|18|24)"
+# no end guard after gb/гб: sellers type "128гбб", "64ГбЦена"; bare g/г needs one ("2024 года")
+_UNIT = r"(?:gb|гб|гиг[а-я]*|[gг](?![a-zа-яё]))"
+_OPT_UNIT = rf"\s*(?:{_UNIT})?"
+_SEP = r"\s*[/+\\]\s*"
+_STORAGE_PATTERNS = [
+    re.compile(rf"(?<!\d){_STORAGE}\s*{_UNIT}"),
+    # "12/512", "8+128": RAM first, storage second
+    re.compile(rf"(?<!\d){_RAM}{_OPT_UNIT}{_SEP}{_STORAGE}(?!\d)"),
+    # "128/8": reversed; the storage number must not be part of a model name ("A32/4")
+    re.compile(rf"(?<!\w){_STORAGE}{_OPT_UNIT}{_SEP}{_RAM}(?![\d.,])"),
+    # "12-512" either way round, but not inside a longer chain (phone numbers, lot numbers)
+    re.compile(rf"(?<![\w.,/+-]){_RAM}{_OPT_UNIT}-{_STORAGE}(?![\d]|[.,/-]\d)"),
+    re.compile(rf"(?<![\w.,/+-]){_STORAGE}{_OPT_UNIT}-{_RAM}(?![\d]|[.,/-]\d)"),
+]
+_TERABYTE_RE = re.compile(r"(?<!\d)1\s*(?:tb|тб)")
+
+
+def parse_storage_gb(title: str) -> int | None:
+    """Storage stated in a listing title, in GB (the largest size named), or None."""
+    title_lower = title.lower()
+    if _TERABYTE_RE.search(title_lower):
+        return 1024
+    sizes = [int(n) for pattern in _STORAGE_PATTERNS for n in pattern.findall(title_lower)]
+    return max(sizes, default=None)
+
+
+# =============================================================================
+# BELOW THE USED MEDIAN (0-15 points), separate from the launch-price discount
+# =============================================================================
+# Gap = how far below the median asking price of our own listing history
+
+MEDIAN_GAP_THRESHOLDS = [
+    {"min": 30, "points": 15},
+    {"min": 20, "points": 10},
+    {"min": 10, "points": 5},
+]
+MEDIAN_SUSPICIOUS_GAP = 50  # this far below: copy, scam or broken, no points
+
 
 # =============================================================================
 # RAM BONUS (0-18 points) - REDUCED by 31% (moderate adjustment)
@@ -944,6 +985,16 @@ def get_discount_score(discount_percent):
     return 0, None
 
 
+def get_median_gap_score(price: int, median: int) -> tuple[int, int]:
+    """(points, whole percent below the used median; negative when above it)."""
+    gap = (median - price) * 100 // median
+    if gap < MEDIAN_SUSPICIOUS_GAP:
+        for threshold in MEDIAN_GAP_THRESHOLDS:
+            if gap >= threshold["min"]:
+                return threshold["points"], gap
+    return 0, gap
+
+
 def get_age_score(release_year):
     """Calculate score based on phone age"""
     age = CURRENT_YEAR - release_year
@@ -1023,25 +1074,10 @@ def get_storage_score(  # noqa: PLR0912
                 pass  # Fall through to text parsing
 
         # Fallback: Parse from title
+    storage_gb = parse_storage_gb(title_lower)
     for storage in STORAGE_BONUS:
-        if not isinstance(storage, dict):
-            continue
-        keywords_list_any = storage.get("keywords", [])
-        if isinstance(keywords_list_any, list) and any(
-            isinstance(kw, str) and kw in title_lower for kw in keywords_list_any
-        ):
-            fallback_points_any = storage.get("points", 0)
-            try:
-                fallback_points = int(str(fallback_points_any))
-            except (ValueError, TypeError):
-                fallback_points = 0
-            fallback_label_any = storage.get("label", "")
-            fallback_label = (
-                fallback_label_any
-                if isinstance(fallback_label_any, str)
-                else str(fallback_label_any or "")
-            )
-            return fallback_points, fallback_label
+        if isinstance(storage, dict) and storage.get("gb") == storage_gb:
+            return int(str(storage["points"])), str(storage["label"])
     return 0, None
 
 

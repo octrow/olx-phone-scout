@@ -11,6 +11,7 @@ Advanced Android Phone Analyzer with Specifications
 import asyncio
 import json
 import re
+import sqlite3
 from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
@@ -21,11 +22,13 @@ from tqdm.contrib.logging import logging_redirect_tqdm
 # Import utilities - moved to top-level
 from src.ai.cloud_llm import CloudLLMAnalyzer
 from src.ai.gemini import GeminiAnalyzer
+from src.analysis import price_history
 
 # Import market prices and scoring configuration
 from src.analysis.market_data import MARKET_PRICES
 from src.analysis.phone_normalizer import PhoneNormalizer
 from src.analysis.scoring import (
+    MEDIAN_SUSPICIOUS_GAP,
     get_age_score,
     get_battery_health_score,  # 🆕 NEW Phase 1
     get_brand_score,
@@ -34,12 +37,14 @@ from src.analysis.scoring import (
     get_discount_score,
     get_display_score,  # 🆕 NEW Phase 2
     get_dxomark_score,
+    get_median_gap_score,
     get_price_range_score,
     get_processor_score,  # 🆕 NEW Phase 1
     get_ram_score,
     get_storage_score,
     get_tier_score,
     get_warranty_score,  # 🆕 NEW Phase 2
+    parse_storage_gb,
 )
 
 # Import config from src.core
@@ -47,7 +52,7 @@ from src.core import config, constants
 
 # Import constants
 from src.core.constants import MAX_DESCRIPTION_DISPLAY_LENGTH, MAX_FAILED_PHONES_DISPLAY
-from src.detection.patterns import BRAND_PATTERNS, strip_exchange_wish
+from src.detection.patterns import BRAND_PATTERNS, detect_phone_brand, strip_exchange_wish
 from src.enrichment.spec_enrichment import SpecEnricher
 from src.fetchers.listing_fetcher import ListingDetailFetcher
 from src.infrastructure.atomic import write_json_atomic
@@ -116,6 +121,31 @@ _EXTRA_BRAND_ALIASES = [
 NON_SAMSUNG_A_BRANDS = r"\b(?:" + "|".join([*_OTHER_BRAND_PATTERNS, *_EXTRA_BRAND_ALIASES]) + ")"
 
 
+# Used-median brand guard: sub-brands count as one; names a title can use for a family
+BRAND_FAMILY = {"galaxy": "samsung", "pixel": "google", "redmi": "xiaomi", "poco": "xiaomi"}
+FAMILY_NAMES = {
+    "samsung": SAMSUNG_WORDS,
+    "xiaomi": "xiaomi|сяоми|ксяоми|шаоми|xiomi|xioami|redmi|редми|ридми|redmy|poco|поко",
+    "google": "google|гугл|pixel|пиксел",
+    "iphone": "iphone|айфон",
+    "huawei": "huawei|хуавей",
+    "oneplus": r"one\s*plus",
+}
+
+
+def brand_matches(model: str, sold_title: str, detected_brand: str) -> bool:
+    """False when the recognised model belongs to another brand ("Samsung Note 20" → redmi).
+
+    A title that names the model's brand wins over `detected_brand`: "Redmi Note 11pro" is
+    detected as iphone.
+    """
+    brand = model.split(maxsplit=1)[0]
+    family = BRAND_FAMILY.get(brand, brand)
+    if BRAND_FAMILY.get(detected_brand, detected_brand) == family:
+        return True
+    return bool(re.search(FAMILY_NAMES.get(family, family), sold_title.lower()))
+
+
 class AndroidAnalyzer:
     """Analyzer for Android phone listings with AI-powered insights"""
 
@@ -139,6 +169,7 @@ class AndroidAnalyzer:
         # Load market prices from external configuration
         self.market_prices = MARKET_PRICES
         self.gemini_top_n = gemini_top_n
+        self.price_history: price_history.PriceHistory | None = None  # opened by _record_prices
 
         # 🆕 NEW Phase 3: Initialize spec enricher
         self.spec_enricher = None
@@ -539,11 +570,73 @@ class AndroidAnalyzer:
         else:
             phone["warranty_score"] = None
 
+        median_points, median_factor, median_warning = self._median_factor(phone)
+        score += median_points
+        if median_factor:
+            factors.append(median_factor)
+
         phone["value_score"] = max(score, 0)
-        phone["warnings"] = listing_warnings(phone)
+        phone["warnings"] = listing_warnings(phone) + ([median_warning] if median_warning else [])
         phone["value_factors"] = phone["warnings"] + factors
 
         return phone
+
+    def _history_key(self, phone: dict[str, Any]) -> tuple[str | None, int | None]:
+        """(model, storage in GB) of the phone being sold; no model on a brand mismatch."""
+        sold_title = strip_exchange_wish(phone["title"])
+        model = self.extract_model_from_title(sold_title.lower())
+        brand = phone.get("detected_brand") or detect_phone_brand(phone["title"])[0]
+        if model and not brand_matches(model, sold_title, brand):
+            model = None
+        return model, parse_storage_gb(sold_title)
+
+    def _record_prices(self, androids: list[dict[str, Any]]) -> None:
+        """Add this run's used-phone prices to the history.
+
+        Shops and new phones are not the used market: never recorded, and removed if stored.
+        An unusable store only drops the factor.
+        """
+        now = datetime.now().isoformat()
+        entries, excluded = [], []
+        for phone in androids:
+            link, price = phone.get("link"), phone.get("price")
+            if not link:
+                continue
+            model, storage_gb = self._history_key(phone)
+            used = not phone.get("is_business") and phone.get("status") != constants.STATUS_NEW
+            if not (used and model):
+                excluded.append(link)
+            elif price:
+                entries.append((link, model, storage_gb, price, phone.get("scraped_at") or now))
+        try:
+            self.price_history = price_history.PriceHistory(price_history.db_path())
+            self.price_history.record(entries, excluded)
+        except (sqlite3.Error, OSError) as e:
+            logger.warning(f"⚠️  Price history unavailable, no used-median factor: {e}")
+            self.price_history = None
+
+    def _median_factor(self, phone: dict[str, Any]) -> tuple[int, str | None, str | None]:
+        """(points, value factor, warning) against the model's used median; sets market_median*."""
+        phone["market_median"] = phone["market_median_samples"] = None
+        model, storage_gb = self._history_key(phone)
+        if not (self.price_history and model and phone["price"]):
+            return 0, None, None
+        try:
+            found = self.price_history.median(model, storage_gb)
+        except (sqlite3.Error, OSError) as e:
+            logger.warning(f"⚠️  Price history unreadable, no used-median factor: {e}")
+            self.price_history = None  # one lock timeout per run, not one per phone
+            return 0, None, None
+        if not found:
+            return 0, None, None
+        median, samples = found
+        phone["market_median"], phone["market_median_samples"] = median, samples
+
+        points, gap = get_median_gap_score(phone["price"], median)
+        against = f"{gap}% below used median {median:,} KZT ({samples} listings)"
+        if gap >= MEDIAN_SUSPICIOUS_GAP:
+            return 0, None, f"🚩 {against}: likely copy, scam or broken"
+        return points, f"📉 {against}" if points else None, None
 
     def _load_androids_from_session(self) -> list[dict[str, Any]]:
         """Load Android phones from session-based directory structure.
@@ -622,6 +715,8 @@ class AndroidAnalyzer:
             androids: List of Android phone dictionaries (modified in-place)
         """
         logger.info("--- CALCULATING VALUE SCORES ---")
+        # Before scoring: this run's prices count toward the medians it uses
+        self._record_prices(androids)
 
         # Use tqdm for progress visualization (mininterval=0 to always show updates)
         with logging_redirect_tqdm():
@@ -1109,6 +1204,11 @@ class AndroidAnalyzer:
             f.write(f"💵 ORIGINAL PRICE: {phone['market_initial_price']:,} KZT\n")
             f.write(f"📉 DISCOUNT: {phone['discount_percent']:.0f}% OFF\n")
             f.write(f"📅 RELEASE YEAR: {phone.get('release_year', 'N/A')}\n")
+        if phone.get("market_median"):
+            f.write(
+                f"📊 USED MEDIAN: {phone['market_median']:,} KZT "
+                f"from {phone['market_median_samples']} listings\n"
+            )
 
         # Details
         f.write(f"🏷️  BRAND: {phone.get('detected_brand', 'Unknown').title()}\n")
