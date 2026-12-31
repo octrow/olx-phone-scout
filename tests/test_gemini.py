@@ -516,6 +516,15 @@ class TestAnalyzeBatch:
         assert result[0]["gemini_analysis"]["analyzed"] is False
         assert result[1]["gemini_analysis"]["analyzed"] is True
 
+    def test_digits_containing_429_do_not_stop_batch(self, sleeps):
+        error = RuntimeError("500 INTERNAL: request id 1429, port 4290")
+        analyzer = make([error] * 3 + [GOOD_JSON])
+        phones = [{"title": f"P{i}", "price": i} for i in range(2)]
+        result = analyzer.analyze_batch(phones)
+        assert "fatal" not in result[0]["gemini_analysis"]
+        assert result[0]["gemini_analysis"]["analyzed"] is False
+        assert result[1]["gemini_analysis"]["analyzed"] is True
+
     def test_fatal_error_keeps_unprocessed_phones(self):
         analyzer = make([GOOD_JSON, RuntimeError("quota exceeded")])
         phones = [{"title": f"P{i}", "price": i, "value_score": 50} for i in range(5)]

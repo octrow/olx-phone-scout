@@ -399,7 +399,7 @@ Respond ONLY with valid JSON."""
         if (
             "quota" in error_str
             or re.search(r"rate[\s_-]?limit", error_str)
-            or "429" in error_str
+            or re.search(r"\b429\b", error_str)
             or "resource_exhausted" in error_str
             or "too many requests" in error_str
         ):
