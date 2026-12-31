@@ -207,8 +207,12 @@ class GeminiAnalyzer:
         Returns:
             Formatted prompt string
         """
-        title = str(phone_data.get("title", "")).replace("</listing", "")
-        description = str(phone_data.get("description", "")).replace("</listing", "")
+        title = str(phone_data.get("title", ""))
+        while "</listing" in title:
+            title = title.replace("</listing", "")
+        description = str(phone_data.get("description", ""))
+        while "</listing" in description:
+            description = description.replace("</listing", "")
         price = phone_data.get("price", 0)
 
         return f"""You are analyzing a used phone listing from OLX.kz marketplace.
