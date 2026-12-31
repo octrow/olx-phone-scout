@@ -208,11 +208,11 @@ class GeminiAnalyzer:
             Formatted prompt string
         """
         title = str(phone_data.get("title", ""))
-        while "</listing" in title:
-            title = title.replace("</listing", "")
+        while re.search(r"</\s*listing", title, re.IGNORECASE):
+            title = re.sub(r"</\s*listing", "", title, flags=re.IGNORECASE)
         description = str(phone_data.get("description", ""))
-        while "</listing" in description:
-            description = description.replace("</listing", "")
+        while re.search(r"</\s*listing", description, re.IGNORECASE):
+            description = re.sub(r"</\s*listing", "", description, flags=re.IGNORECASE)
         price = phone_data.get("price", 0)
 
         return f"""You are analyzing a used phone listing from OLX.kz marketplace.
