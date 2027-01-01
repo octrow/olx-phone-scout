@@ -108,19 +108,19 @@ wheels = [
 
 [[package]]
 name = "cerebras-cloud-sdk"
-version = "1.91.0"
+version = "2.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
     { name = "distro" },
-    { name = "httpx", extra = ["http2"] },
+    { name = "httpx2", extra = ["http2"] },
     { name = "pydantic" },
     { name = "sniffio" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/0c/98/767ab62618be157b5fb21bce980ad5c8ebe155e32aff38521e511054e5c3/cerebras_cloud_sdk-1.91.0.tar.gz", hash = "sha256:6f4193fec088911ffe829ce5682510f86120cd3532caf4e8540bf33b59fdb7eb", size = 146059, upload-time = "2026-07-16T17:08:00.568Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/59/40/93f1944830beeabccca233978523355500a001c7b9fa9cbc4a518a1ffcea/cerebras_cloud_sdk-2.0.0.tar.gz", hash = "sha256:03d9d0d7280bde7a975ebc534b1be69f076f811c4849cd285933b90d6c64d450", size = 146741, upload-time = "2026-11-25T23:34:14.118Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/72/8f/f0534891bce685c45339e6be4fcfe9c3684a1e61734374cf44919394652e/cerebras_cloud_sdk-1.91.0-py3-none-any.whl", hash = "sha256:4460a73907a1ed89aa29475ca33a64443d320cc412a2cd4db2604e981bce13ca", size = 106122, upload-time = "2026-07-16T17:07:59.277Z" },
+    { url = "https://files.pythonhosted.org/packages/79/99/8cca090cdfa3e01f3a2082a6f36889d5d94e1c803bfed145f061f297322b/cerebras_cloud_sdk-2.0.0-py3-none-any.whl", hash = "sha256:99818b084868cd617e3bc5ab3cd6c3114fe4c715de01e93853c05760002e8aef", size = 106175, upload-time = "2026-11-25T23:34:13.031Z" },
 ]
 
 [[package]]
@@ -598,11 +598,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/2a/39/e50c7c3a983047577ee07d2a9e53faf5a69493943ec3f6a384bdc792deb2/httpx-0.28.1-py3-none-any.whl", hash = "sha256:d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad", size = 73517, upload-time = "2024-12-06T15:37:21.509Z" },
 ]
 
-[package.optional-dependencies]
-http2 = [
-    { name = "h2" },
-]
-
 [[package]]
 name = "httpx2"
 version = "2.13.1"
@@ -618,6 +613,11 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/d5/44/474bef2a0e9d90f1715d32cb98b0738695ca17ba324095fb2497ed7fbd59/httpx2-2.13.1.tar.gz", hash = "sha256:e48744a19e3af5ee48313d0ce5fe941d5422fae5705ea922a4aabf94d7800dfa", size = 100405, upload-time = "2026-09-23T07:47:23.052Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d8/9c/6fe8931fd9f381042a9e4c7d5a7b4cbf7016b252bec0c99a49fce42c3326/httpx2-2.13.1-py3-none-any.whl", hash = "sha256:6dff50fabc270ee5fd25d845d0b078ed20564579744d6d962850975996d2f9a4", size = 95597, upload-time = "2026-09-23T07:47:20.995Z" },
+]
+
+[package.optional-dependencies]
+http2 = [
+    { name = "h2" },
 ]
 
 [[package]]
